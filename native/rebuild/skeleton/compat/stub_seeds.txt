@@ -1,0 +1,22 @@
+# Top-level types copied (as signature stubs, from the 5.6 dummy UnityEngine.dll) into every skeleton compilation
+# because Unity 6 removed them or made them obsolete(error). One full name per line; "Ns.*" takes a whole namespace.
+UnityEngine.GUIText
+UnityEngine.GUITexture
+UnityEngine.GUIElement
+UnityEngine.RPC
+UnityEngine.RPCAttribute
+UnityEngine.RPCMode
+UnityEngine.NetworkMessageInfo
+UnityEngine.NetworkView
+UnityEngine.NetworkPlayer
+UnityEngine.NetworkLogLevel
+UnityEngine.PS4.*
+UnityEngine.NetworkViewID
+UnityEngine.NetworkDisconnection
+UnityEngine.NetworkConnectionError
+UnityEngine.MasterServerEvent
+UnityEngine.BitStream
+UnityEngine.Network
+UnityEngine.NetworkPeerType
+UnityEngine.MasterServer
+UnityEngine.HostData

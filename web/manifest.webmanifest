@@ -1,0 +1,15 @@
+{
+  "name": "Knowledge is Power phone controller",
+  "short_name": "Knowledge is Power",
+  "description": "Phone controller for the PC and Mac port of Knowledge is Power",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12141c",
+  "theme_color": "#12141c",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

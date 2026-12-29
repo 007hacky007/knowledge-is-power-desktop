@@ -1,0 +1,11 @@
+{
+  "note": "PS4 button prompt textures in CUSA09558 1.01 (RGBA32, rows bottom-up). sha256 is of the original bytes; a mismatch means another game version and the step stops.",
+  "keys": {"Cross_Button": "Enter", "Circle_Button": "Esc", "Square_Button": "H", "Triangle_Button": "P", "Options_Button": "Tab", "L1_Button": "K", "R1_Button": "L"},
+  "textures": [
+    {"name": "Cross_Button", "source": "patch", "file": "Media/sharedassets0.assets.resS", "offset": 349780, "width": 210, "height": 211, "sha256": "c58d44a2262cb495e4400a7c4e39bc03d2475c47d875dd93a36b00095e8b5f5e"},
+    {"name": "Square_Button", "source": "base", "file": "Media/sharedassets2.assets.resS", "offset": 5892852, "width": 210, "height": 211, "sha256": "d243fabfca6b29c22fea6c064db1a920d63792f409393f07acb8529ded7dd6f8"},
+    {"name": "Options_Button", "source": "base", "file": "Media/sharedassets2.assets.resS", "offset": 23634044, "width": 210, "height": 210, "sha256": "c5dd3ba2fb310bad7c1df6e20e3ed532e86d640e49deca2efe2634a537e76007"},
+    {"name": "Circle_Button", "source": "base", "file": "Media/sharedassets2.assets.resS", "offset": 55128524, "width": 210, "height": 211, "sha256": "3834c4d48a62a8684aab2cd14931e06c1f2df9eb49821849113a31a2ea2b8a2e"},
+    {"name": "Triangle_Button", "source": "base", "file": "Media/sharedassets2.assets.resS", "offset": 66430804, "width": 210, "height": 211, "sha256": "9684506adb357848699f4a968e6dba0dc9ce020056ff8f4b0b79d95fa9e24018"}
+  ]
+}

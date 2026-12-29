@@ -1,0 +1,2 @@
+Unity-Technologies/PostProcessing, branch v1, commit 933df23 (MIT, see LICENSE).
+Shaders/ is verbatim. The runtime C# is in native/rebuild/src/Assembly-CSharp/UnityEngine.PostProcessing (KIP-COMPAT marks the changes).
