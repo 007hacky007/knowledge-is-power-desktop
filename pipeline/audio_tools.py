@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from pipeline import tools
@@ -152,7 +153,7 @@ def ensure_oggenc(work_dir: Path, *, ensure=tools.ensure, run=subprocess.run, wh
     work_dir = Path(work_dir)
     versions = _versions()
     out = work_dir / "tools" / f"kip-oggenc-{versions['libvorbis']['version']}"
-    exe = out / "kip-oggenc"
+    exe = out / ("kip-oggenc.exe" if sys.platform == "win32" else "kip-oggenc")
     marker = out / ".tool-complete"
     digest = hashlib.sha256((OGGENC_SRC.read_bytes() + b"".join(versions[n]["sha256"].encode()
                                                                 for n in ("libogg", "libvorbis")))).hexdigest()
@@ -160,7 +161,8 @@ def ensure_oggenc(work_dir: Path, *, ensure=tools.ensure, run=subprocess.run, wh
         return exe
     cc = next((which(c) for c in COMPILERS if which(c)), None)
     if not cc:
-        raise ToolBuildError("no C compiler (cc/clang/gcc) found on PATH; it is needed to build kip-oggenc")
+        raise ToolBuildError("no C compiler (cc/clang/gcc) found on PATH; it is needed to build kip-oggenc "
+                             "(Windows: mingw-w64 gcc)")
     ogg, vorbis = (source_root(ensure(n, work_dir)) for n in ("libogg", "libvorbis"))
     out.mkdir(parents=True, exist_ok=True)
     inc = out / "include"

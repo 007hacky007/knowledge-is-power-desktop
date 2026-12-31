@@ -43,10 +43,10 @@ SKELGEN_PROJ = HERE / "SkelGen"
 SKELGEN_DLL = SKELGEN_PROJ / "bin" / "Release" / "net11.0" / "SkelGen.dll"
 COMPAT = HERE / "compat"
 
-UNITY = Path(os.environ.get("KIP_UNITY_EDITOR", "/Applications/Unity/Hub/Editor/6000.6.10f1/Unity.app"))
-SCRIPTING = UNITY / "Contents" / "Resources" / "Scripting"
-UGUI_DLL = (UNITY / "Contents/Resources/PackageManager/ProjectTemplates/libcache/"
-            "com.unity.template.urp-blank-17.2.6/ScriptAssemblies/UnityEngine.UI.dll")
+UNITY = config.unity_app()
+SCRIPTING = config.unity_scripting(UNITY)
+UGUI_DLL = (config.unity_resources(UNITY) / "PackageManager/ProjectTemplates/libcache"
+            / "com.unity.template.urp-blank-17.2.6/ScriptAssemblies/UnityEngine.UI.dll")
 TMP_DLL = UGUI_DLL.with_name("Unity.TextMeshPro.dll")  # the editor's TextMeshPro, not the game's
 API48 = SCRIPTING / "UnityReferenceAssemblies" / "unity-4.8-api"
 THIRD_PARTY = ["PlayMaker", "TextMeshPro-1.0.55.56.0b12", "Sirenix.OdinInspector.Attributes", "Sirenix.Serialization",
@@ -95,8 +95,8 @@ def references(extra: list[Path], third: str = "dll") -> list[str]:
 def csc(out_dll: Path, sources: list[Path], extra_refs: list[Path], rsp: Path, name: str | None = None,
         third: str = "src"):
     lines = ["-nologo", "-target:library", "-nostdlib+", "-unsafe", "-langversion:9", "-warn:0", "-nowarn:CS0436",
-             f"-out:{out_dll}", "-debug-", "-optimize-"]
-    lines += [f"-r:{r}" for r in references(extra_refs, third)]
+             f'-out:"{out_dll}"', "-debug-", "-optimize-"]
+    lines += [f'-r:"{r}"' for r in references(extra_refs, third)]
     lines += [f'"{s}"' for s in sources]
     rsp.parent.mkdir(parents=True, exist_ok=True)
     rsp.write_text("\n".join(l for l in lines if l) + "\n")
@@ -324,7 +324,7 @@ def infer_asm(path: Path) -> str:
     for a in THIRD_PARTY:  # native/rebuild/src/<third-party>/... or work/native/skeleton-3p/<third-party>/...
         if a in parts:
             return a
-    return "Assembly-CSharp-firstpass" if "/Assembly-CSharp-firstpass/" in str(path.resolve()) else "Assembly-CSharp"
+    return "Assembly-CSharp-firstpass" if "Assembly-CSharp-firstpass" in parts else "Assembly-CSharp"
 
 
 def in_sources(p) -> bool:

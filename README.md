@@ -1,7 +1,7 @@
-<h1 align="center">Knowledge is Power on Mac</h1>
+<h1 align="center">Knowledge is Power on Mac and PC</h1>
 
 <p align="center">
-  <b>Play the PS4 quiz party game "Knowledge is Power" on a Mac, with your phones as controllers again.</b><br>
+  <b>Play the PS4 quiz party game "Knowledge is Power" on a Mac or a Windows PC, with your phones as controllers again.</b><br>
   No app to install: every phone just opens a web page. Bring your own copy of the game.
 </p>
 
@@ -26,8 +26,8 @@
 > its update). The scripts here turn it into a game that runs on your computer.
 
 > [!WARNING]
-> This is an early version. You build it from the command line, there is no builder app yet, and only Macs
-> with Apple silicon work. Whole games have been played through, but mostly with two test players.
+> This is an early version. You build it from the command line, and there is no builder app yet. It is made
+> for Macs with Apple silicon; the Windows game is experimental. Whole games have been played through, but mostly with two test players.
 
 ## What it is
 
@@ -35,7 +35,7 @@ Knowledge is Power (2017) is a PlayLink quiz for 2 to 6 players: pick a door to 
 
 This project brings it back:
 
-- **The game runs natively** on Macs with Apple silicon, without an emulator.
+- **The game runs natively** on Macs with Apple silicon, and on Windows PCs (experimental), without an emulator.
 - **Phones need nothing installed.** Scan the QR code on the screen and the controller opens in the phone's browser. It looks like the original app, with the original art.
 - **Selfies with the character masks**, as in the app: hats, beards, face paint, the hot dog suit and the space helmet. You can move, resize and turn the mask on the photo.
 - **Plays on your home network.** The phones talk straight to the computer.
@@ -73,7 +73,7 @@ The menus on the computer are controlled with the keyboard:
 
 ## Getting started
 
-You build the game yourself from your own copy, in Terminal.
+You build the game yourself from your own copy, in Terminal. The commands below are for a Mac; for a Windows PC see [Building](docs/DEVELOPERS.md#building) in the developer guide. A Mac can build the Windows game too.
 
 1. **Get your game files.** A backup of your PS4 copy of Knowledge is Power and of its update 1.01, decrypted, as folders. Tested with the European release CUSA09558. `.pkg` files should work too but have not been tested.
 2. **Get the phone app.** The Android app's APK file, version 1.5 (`com.playstation.knowledge`). The phones take their look, masks and translations from it. Without it they show a plain page in English.
@@ -98,13 +98,13 @@ You build the game yourself from your own copy, in Terminal.
    python3 -m pipeline.run_native --build-only --audio
    ```
 
-6. **Play.** Open `KnowledgeIsPower.app` in `work/builds/mac`.
+6. **Play.** Open `KnowledgeIsPower.app` in `work/builds/mac`, or `KnowledgeIsPower.exe` in `work/builds/win`. Windows asks once whether the game may use the network: choose **Allow**, or the phones cannot join.
 
 ## What you need
 
 | | |
 | --- | --- |
-| Computer | A Mac with Apple silicon (M1 or later) |
+| Computer | A Mac with Apple silicon (M1 or later), or a Windows 10/11 PC with a DirectX 11 graphics card (experimental) |
 | Software | Unity 6000.6.10f1 with a free account, and the tools from the [developer guide](docs/DEVELOPERS.md#what-you-need) |
 | Disk space | About 25 GB while building, besides Unity; about 4 GB for the finished game |
 | Phones | A recent iPhone or Android phone with Safari or Chrome |
@@ -120,7 +120,7 @@ You build the game yourself from your own copy, in Terminal.
 
 **Are my photos uploaded?** No. The two pages hand the photo over inside your phone's browser, and it then goes over your Wi-Fi to the computer that runs the game.
 
-**Does it work on Windows?** Not yet.
+**Does it work on Windows?** The game builds, starts and plays with test phones in a virtual machine, and the picture looks like on the Mac. It has not been tried on a real PC with a graphics card yet, so treat it as experimental and tell us how it goes.
 
 **Can I copy the finished game to another computer?** Yes, for yourself. Please do not upload it anywhere: it contains the original game.
 
@@ -128,7 +128,7 @@ You build the game yourself from your own copy, in Terminal.
 
 ## Česky
 
-Knowledge is Power je kvízová party hra pro PS4 pro 2 až 6 hráčů, která se ovládá telefony. Původní aplikace pro telefony zmizela z obchodů, takže hra přestala jít hrát. Tento projekt ji vrací: hra běží přímo na Macu s Apple silicon a telefony nepotřebují žádnou aplikaci. Stačí naskenovat QR kód na obrazovce a ovladač se otevře v prohlížeči, včetně masek postav na selfie. Čeština i s dabingem je ve vydání CUSA09558 s aktualizací 1.01. Hra sama v repozitáři není: skripty ji sestaví z tvé vlastní zálohy. Zatím se sestavuje jen z příkazové řádky, postup je v části [Getting started](#getting-started).
+Knowledge is Power je kvízová party hra pro PS4 pro 2 až 6 hráčů, která se ovládá telefony. Původní aplikace pro telefony zmizela z obchodů, takže hra přestala jít hrát. Tento projekt ji vrací: hra běží přímo na Macu s Apple silicon (a zkušebně na Windows) a telefony nepotřebují žádnou aplikaci. Stačí naskenovat QR kód na obrazovce a ovladač se otevře v prohlížeči, včetně masek postav na selfie. Čeština i s dabingem je ve vydání CUSA09558 s aktualizací 1.01. Hra sama v repozitáři není: skripty ji sestaví z tvé vlastní zálohy. Zatím se sestavuje jen z příkazové řádky, postup je v části [Getting started](#getting-started).
 
 ## For developers
 

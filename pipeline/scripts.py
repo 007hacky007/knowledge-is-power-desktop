@@ -132,7 +132,7 @@ def _source(rel: str, path: Path, lay: "Layout") -> bytes:
     data = path.read_bytes()
     if rel in lay.translated or "/_compat/" in rel or rel.startswith(f"{COMPAT_ASMDEF}/"):
         return data
-    return neutralize_ctors(data.decode("utf-8")).encode("utf-8")
+    return neutralize_ctors(data.decode("utf-8").replace("\r\n", "\n")).encode("utf-8")  # skeletons made on Windows
 
 
 def _write_if_changed(path: Path, data: bytes) -> bool:

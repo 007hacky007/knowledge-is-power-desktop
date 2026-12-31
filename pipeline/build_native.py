@@ -153,7 +153,7 @@ def build(platform: str, out: Path, run=subprocess.run, env: dict | None = None,
         return {"platform": platform, "status": "skipped",
                 "message": "the macOS arm64 library is built on an Apple Silicon Mac"}
 
-    dest = Path(out) / platform
+    dest = Path(out).resolve() / platform  # go runs in another folder
     dest.mkdir(parents=True, exist_ok=True)
     lib = dest / LIB_NAME[platform]
     benv = build_env(platform, cc, base)
@@ -187,7 +187,7 @@ def build_bot(out: Path, run=subprocess.run, env: dict | None = None) -> Path:
     """Build cmd/kipbot for the host into <out>/<host>/kipbot[.exe]."""
     host = host_platform()
     name = "kipbot.exe" if host.startswith("win") else "kipbot"
-    dest = Path(out) / host
+    dest = Path(out).resolve() / host
     dest.mkdir(parents=True, exist_ok=True)
     bot = dest / name
     benv = dict(os.environ if env is None else env)
@@ -248,18 +248,18 @@ def install(native_dir: Path, project: Path, holders=None) -> dict:
 
 
 def ensure_installed(project: Path, out: Path | None = None, log=print) -> dict:
-    """Used by pipeline.build_project: build the host library when it is missing or older than the Go sources,
-    then install it into PROJECT. Never raises; a failure is logged and returned (the game then reports
+    """Used by pipeline.build_project: build the libraries that are missing or older than the Go sources (on a Mac
+    also the Windows one when a cross compiler is there), then install it into PROJECT. Never raises; a failure is logged and returned (the game then reports
     "kipnet native library not found" in the join overlay instead of crashing)."""
     out = Path(out) if out else work_dir() / "native"
-    host = host_platform()
     try:
-        lib = out / host / LIB_NAME.get(host, "")
         srcs = [p for p in NATIVE_DIR.rglob("*") if p.suffix in (".go", ".h") or p.name in ("go.mod", "go.sum")]
         newest = max((p.stat().st_mtime for p in srcs), default=0)
-        if host in LIB_NAME and (not lib.is_file() or lib.stat().st_mtime < newest):
-            r = build(host, out)
-            log(f"kipnet: built {r.get('path', r.get('message'))}")
+        for plat in PLATFORMS:
+            lib = out / plat / LIB_NAME[plat]
+            if not lib.is_file() or lib.stat().st_mtime < newest:
+                r = build(plat, out)
+                log(f"kipnet: {plat} {r['status']}: {r.get('path', r.get('message'))}")
         rep = install(out, project)
         log("kipnet: " + json.dumps(rep))
         return rep

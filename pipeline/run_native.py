@@ -1,8 +1,9 @@
-"""Build the macOS player of the native rebuild, run it for a while and print the first exception.
+"""Build the player of the native rebuild, run it for a while and print the first exception.
 
-Steps: sync scripts (build_project --sync-only), Unity batch build (KipBuild.BuildMac), run the player with
+Steps: sync scripts (build_project --sync-only), Unity batch build (KipBuild.BuildMac or BuildWin), run the player with
 -logFile for --seconds, kill it, then print the first error/exception of the log with context and counts.
-CLI: python3 -m pipeline.run_native [--no-build] [--no-sync] [--seconds 60] [--name NAME] [--extra "-flag v"]
+A Mac can build the Windows game too (--target win), but only runs its own.
+CLI: python3 -m pipeline.run_native [--target mac|win] [--no-build] [--no-sync] [--seconds 60] [--name NAME] [--extra "-flag v"]
 Logs: work/runs/native/<name>/{build.log,player.log}.
 """
 from __future__ import annotations
@@ -19,9 +20,11 @@ import sys
 import time
 from pathlib import Path
 
-from pipeline import config, unity
+from pipeline import build_native, config, unity
 
-APP = "KnowledgeIsPower.app"
+APPS = {"mac": "KnowledgeIsPower.app", "win": "KnowledgeIsPower.exe"}
+UNITY_TARGETS = {"mac": ("OSXUniversal", "KipBuild.BuildMac"), "win": ("Win64", "KipBuild.BuildWin")}
+LIBRARIES = {"mac": "macos-arm64", "win": "win-x64"}  # of native/kipnet
 # errors that are expected in this setup (no converted audio, so Wwise cannot find its banks); skipped as "first error"
 KNOWN = ("WwiseUnity: Could not locate the SoundBanks",)  # only without installed audio
 FIRST = re.compile(r"(Exception|^\w*Error\b|No texture data|is not readable|Failed to|Unable to|\bCS\d{4}\b|error:|Crash!!!|Received signal SIG|DllNotFound|The referenced script)")
@@ -39,14 +42,23 @@ def first_error(log: Path, pat=FIRST, ctx: int = 12, ignore=IGNORE):
     return i + 1, lines[max(0, i - 2): i + ctx], len(hits)
 
 
-def build(c: config.Config, run: Path) -> bool:
+def host_target() -> str:
+    return "win" if sys.platform == "win32" else "mac"
+
+
+def app_path(c: config.Config, target: str) -> Path:
+    return c.work_dir / "builds" / target / APPS[target]
+
+
+def build(c: config.Config, run: Path, target: str) -> bool:
     project = c.work_dir / "project"
     log = run / "build.log"
-    out = c.work_dir / "builds" / "mac" / APP
-    rc = unity.run_batch(c.unity_editor, project, ["-buildTarget", "OSXUniversal", "-executeMethod", "KipBuild.BuildMac",
+    out = app_path(c, target)
+    build_target, method = UNITY_TARGETS[target]
+    rc = unity.run_batch(c.unity_editor, project, ["-buildTarget", build_target, "-executeMethod", method,
                                                    "-kipBuildOut", str(out)], log)
-    ok = rc == 0 and out.is_dir()
-    print(f"build: exit {rc}, app {'present' if out.is_dir() else 'MISSING'} ({log})")
+    ok = rc == 0 and out.exists()
+    print(f"build: exit {rc}, app {'present' if out.exists() else 'MISSING'} ({log})")
     if not ok:
         r = first_error(log, BUILD_ERR, 8, None)
         print("first build error:" if r else "no recognised error line; see log")
@@ -56,9 +68,9 @@ def build(c: config.Config, run: Path) -> bool:
     return ok
 
 
-def install_page(c: config.Config) -> None:
+def install_page(c: config.Config, target: str) -> None:
     """PhonePage/ next to the app: the game then serves it to the phones on the local network by itself."""
-    out, page = c.work_dir / "builds" / "mac", c.work_dir / "web-dist"
+    out, page = c.work_dir / "builds" / target, c.work_dir / "web-dist"
     if not (page / "index.html").is_file():
         print("no phone page: run python3 -m pipeline.build_web first")
         return
@@ -68,7 +80,7 @@ def install_page(c: config.Config) -> None:
 
 def build_bot(c: config.Config) -> Path:
     """native/kipnet/cmd/kipwebbot -> work/tools/kipwebbot (needs Go)."""
-    out = c.work_dir / "tools" / "kipwebbot"
+    out = c.work_dir / "tools" / ("kipwebbot.exe" if sys.platform == "win32" else "kipwebbot")
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["go", "build", "-o", str(out), "./cmd/kipwebbot"], cwd=c.work_dir.parent / "native" / "kipnet", check=True)
     return out
@@ -104,11 +116,12 @@ def start_bots(c: config.Config, run: Path, joinfile: Path, n: int, wait: float,
 
 def run_player(c: config.Config, run: Path, seconds: float, extra: list[str], page_url: str = "", bots: int = 0, bot_delay: float = 0,
                bot_args: list[str] | None = None, answers: list[str] | None = None, res: str = "1280x720", seed: int = 0) -> Path:
-    app = c.work_dir / "builds" / "mac" / APP
-    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
-    exe = app / "Contents" / "MacOS" / info["CFBundleExecutable"]
+    exe, awake = app_path(c, host_target()), []
+    if host_target() == "mac":
+        info = plistlib.loads((exe / "Contents" / "Info.plist").read_bytes())
+        exe, awake = exe / "Contents" / "MacOS" / info["CFBundleExecutable"], ["caffeinate", "-d", "-i"]
     log = run / "player.log"
-    argv = ["caffeinate", "-d", "-i", str(exe), "-logFile", str(log), "-screen-width", res.split("x")[0], "-screen-height", res.split("x")[1],
+    argv = [*awake, str(exe), "-logFile", str(log), "-screen-width", res.split("x")[0], "-screen-height", res.split("x")[1],
             "-screen-fullscreen", "0", *extra]
     joinfile = run / "joinurl.txt"
     joinfile.unlink(missing_ok=True)
@@ -140,6 +153,7 @@ def run_player(c: config.Config, run: Path, seconds: float, extra: list[str], pa
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--target", choices=sorted(APPS), default=host_target(), help="the computer to build for (default: this one)")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--build-only", action="store_true", help="build the app and stop")
     ap.add_argument("--bot-delay", type=float, default=0, help="seconds after player start before the bots join")
@@ -161,6 +175,8 @@ def main(argv=None) -> int:
     ap.add_argument("--voice-lang", default="", help="force the voice language (-portVoiceLanguage, e.g. czech); default follows the game's language")
     ap.add_argument("--page-url", default="http://localhost:8777/", help="phone page address for this run ('' = as in iwyk-net.json)")
     a = ap.parse_args(argv)
+    if a.target != host_target() and not a.build_only:
+        ap.error(f"the {a.target} game does not run on this computer; add --build-only")
     c = config.load()
     run = c.work_dir / "runs" / "native" / a.name
     run.mkdir(parents=True, exist_ok=True)
@@ -168,11 +184,15 @@ def main(argv=None) -> int:
         if not a.no_sync:
             subprocess.run([sys.executable, "-m", "pipeline.build_project", "--sync-only", *(["--audio"] if a.audio else [])], check=True,
                            stdout=subprocess.DEVNULL)
-        if not build(c, run):
+        lib = c.work_dir / "project" / build_native.INSTALL_REL[LIBRARIES[a.target]]
+        if not lib.is_file():
+            print(f"{lib.name} is missing in the project, phones could not join; see python3 -m pipeline.build_native --platform {LIBRARIES[a.target]}")
+            return 1
+        if not build(c, run, a.target):
             return 1
     if a.build_only:
-        install_page(c)
-        print("built", c.work_dir / "builds" / "mac" / APP)
+        install_page(c, a.target)
+        print("built", app_path(c, a.target))
         return 0
     shots = run / "shots"
     shutil.rmtree(shots, ignore_errors=True)

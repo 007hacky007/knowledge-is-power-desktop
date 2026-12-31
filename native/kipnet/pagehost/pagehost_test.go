@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -253,6 +254,9 @@ func TestReadyOnlyAfterVerify(t *testing.T) {
 }
 
 func TestStaleTunnelFromCrashIsEnded(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a job object ends the tunnel with the game there")
+	}
 	pid := filepath.Join(t.TempDir(), "cloudflared.pid")
 	stale := exec.Command(self(t))
 	stale.Env = append(os.Environ(), "FAKE_CF=ok")

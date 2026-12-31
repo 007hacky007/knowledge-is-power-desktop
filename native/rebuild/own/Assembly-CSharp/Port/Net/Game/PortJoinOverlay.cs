@@ -17,7 +17,7 @@ namespace PortNet
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         public static void Ensure()
         {
-            if ((object)s_instance != null || Application.isBatchMode)
+            if ((object)s_instance != null || (Application.isBatchMode && s_joinUrlFile == null)) // test runs without graphics need the address too
                 return;
             var go = new GameObject("PortJoinOverlay") { hideFlags = HideFlags.HideInHierarchy };
             DontDestroyOnLoad(go);

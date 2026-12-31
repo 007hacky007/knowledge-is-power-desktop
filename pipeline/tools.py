@@ -5,8 +5,11 @@ import hashlib
 import json
 import platform
 import shutil
+import ssl
+import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -68,6 +71,17 @@ def _extract(archive: Path, dest: Path) -> None:
             t.extractall(dest, filter="data")
 
 
+def download(url: str, dest: Path) -> None:
+    try:
+        with urllib.request.urlopen(url) as r, open(dest, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+    except urllib.error.URLError as e:
+        if sys.platform != "win32" or not isinstance(e.reason, ssl.SSLCertVerificationError):
+            raise
+        # Windows fetches root certificates on first use, but not for Python; its own curl gets them
+        subprocess.run(["curl.exe", "--fail", "--silent", "--show-error", "--location", "--output", str(dest), url], check=True)
+
+
 def ensure(name: str, work_dir: Path, spec: dict | None = None) -> Path:
     if spec is None:
         spec = platform_spec(json.loads(VERSIONS.read_text())[name], current_platform())
@@ -79,11 +93,11 @@ def ensure(name: str, work_dir: Path, spec: dict | None = None) -> Path:
 
     root.mkdir(parents=True, exist_ok=True)
     archive = root / Path(spec["url"].split("?")[0]).name
+    download(spec["url"], archive)
     h = hashlib.sha256()
-    with urllib.request.urlopen(spec["url"]) as r, open(archive, "wb") as f:
-        while chunk := r.read(1 << 20):
+    with open(archive, "rb") as f:
+        while chunk := f.read(1 << 20):
             h.update(chunk)
-            f.write(chunk)
     if h.hexdigest() != spec["sha256"].lower():
         archive.unlink()
         raise ChecksumError(f"{name}: sha256 {h.hexdigest()} != pinned {spec['sha256']}")

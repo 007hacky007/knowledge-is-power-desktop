@@ -1,8 +1,9 @@
-// Batch-mode macOS player build for the native rebuild.
+// Batch-mode player build for the native rebuild.
 //   Unity -batchmode -nographics -quit -projectPath work/project -buildTarget OSXUniversal \
 //         -executeMethod KipBuild.BuildMac -logFile work/reports/build-mac.log [-kipBuildOut path.app]
-// Builds every enabled scene of EditorBuildSettings as a macOS Apple Silicon Mono development player
-// (default work/builds/mac/KnowledgeIsPower.app), rebuilds the AssetBundles labelled in the project
+//   ... -buildTarget Win64 -executeMethod KipBuild.BuildWin [-kipBuildOut path.exe]
+// Builds every enabled scene of EditorBuildSettings as a Mono player for macOS on Apple silicon
+// (default work/builds/mac/KnowledgeIsPower.app) or Windows x64 (work/builds/win/KnowledgeIsPower.exe), rebuilds the AssetBundles labelled in the project
 // over the PS4 copies in the player, and writes StreamingAssets/PortInputAxes.json.
 // Log lines are prefixed with [KipBuild]; any failure exits the editor with code 1.
 
@@ -14,10 +15,11 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public static class KipBuild
 {
-    const string k_AppName = "KnowledgeIsPower.app";
+    const string k_Name = "KnowledgeIsPower";
 
     static void Log(string msg) { Debug.Log("[KipBuild] " + msg); }
 
@@ -40,20 +42,23 @@ public static class KipBuild
         return null;
     }
 
-    static string AppPath
+    static string OutPath(string folder, string file)
     {
-        get { return Arg("-kipBuildOut") ?? Path.GetFullPath(Path.Combine(ProjectRoot, "..", "builds", "mac", k_AppName)); }
+        return Arg("-kipBuildOut") ?? Path.GetFullPath(Path.Combine(ProjectRoot, "..", "builds", folder, file));
     }
 
-    static string StreamingAssetsOf(string app) { return Path.Combine(app, "Contents", "Resources", "Data", "StreamingAssets"); }
+    static void Configure(BuildTarget target)
+    {
+        if (EditorUserBuildSettings.activeBuildTarget != target &&
+            !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, target))
+            Fail("could not switch the active build target to " + target + " (build support missing?)");
+        if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+    }
 
     static void ConfigureMac()
     {
-        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX &&
-            !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
-            Fail("could not switch the active build target to StandaloneOSX");
-        if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        Configure(BuildTarget.StandaloneOSX);
         Type t = AppDomain.CurrentDomain.GetAssemblies()
                           .Select(a => a.GetType("UnityEditor.OSXStandalone.UserBuildSettings", false))
                           .FirstOrDefault(x => x != null);
@@ -82,9 +87,30 @@ public static class KipBuild
     public static void BuildMac()
     {
         ConfigureMac();
+        string app = OutPath("mac", k_Name + ".app");
+        BuildFor(BuildTarget.StandaloneOSX, app, Path.Combine(app, "Contents", "Resources", "Data", "StreamingAssets"));
+    }
+
+    // Direct3D 11 only: every PC that can run the game has it, so there is one renderer to test.
+    public static void BuildWin()
+    {
+        Configure(BuildTarget.StandaloneWindows64);
+        var apis = new[] { GraphicsDeviceType.Direct3D11 };
+        if (PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64) ||
+            !PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64).SequenceEqual(apis))
+        {
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, apis);
+        }
+        string exe = OutPath("win", k_Name + ".exe");
+        BuildFor(BuildTarget.StandaloneWindows64, exe,
+                 Path.Combine(Path.GetDirectoryName(exe), Path.GetFileNameWithoutExtension(exe) + "_Data", "StreamingAssets"));
+    }
+
+    static void BuildFor(BuildTarget target, string app, string sa)
+    {
         EnableAudio();
         KipTmpUpgrade.Run(); // font assets must be upgraded before the player is built (also after a --sync-only)
-        string app = AppPath;
         string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled && !string.IsNullOrEmpty(s.path)).Select(s => s.path).ToArray();
         if (scenes.Length == 0)
             Fail("EditorBuildSettings has no enabled scenes");
@@ -92,7 +118,7 @@ public static class KipBuild
         Directory.CreateDirectory(Path.GetDirectoryName(app));
         var options = new BuildPlayerOptions
         {
-            scenes = scenes, locationPathName = app, target = BuildTarget.StandaloneOSX,
+            scenes = scenes, locationPathName = app, target = target,
             targetGroup = BuildTargetGroup.Standalone, options = (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-kipDevBuild") >= 0 ? BuildOptions.Development : BuildOptions.None) | BuildOptions.DetailedBuildReport,
         };
         MakeParticleMeshesReadable();
@@ -124,9 +150,8 @@ public static class KipBuild
             Fail("player build " + s.result);
         }
         DumpContents(report);
-        string sa = StreamingAssetsOf(app);
         WriteInputAxes(sa);
-        BuildAssetBundles(sa);
+        BuildAssetBundles(sa, target);
         Log("RESULT: Succeeded " + app);
     }
 
@@ -144,9 +169,9 @@ public static class KipBuild
         File.WriteAllText(Path.Combine(dir, "build-contents.txt"), sb.ToString());
     }
 
-    // The PS4 AssetBundles (Unity 5.x) cannot be read by the Mac player; rebuild them from the labelled assets,
+    // The PS4 AssetBundles (Unity 5.x) cannot be read by the new player; rebuild them from the labelled assets,
     // keeping the shipped file name (ClipDirector.unity3d).
-    static void BuildAssetBundles(string streamingAssets)
+    static void BuildAssetBundles(string streamingAssets, BuildTarget target)
     {
         var builds = new List<AssetBundleBuild>();
         foreach (string name in AssetDatabase.GetAllAssetBundleNames())
@@ -168,7 +193,7 @@ public static class KipBuild
             Directory.Delete(tmp, true);
         Directory.CreateDirectory(tmp);
         AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(tmp, builds.ToArray(),
-            BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneOSX);
+            BuildAssetBundleOptions.ChunkBasedCompression, target);
         if (manifest == null)
             Fail("BuildPipeline.BuildAssetBundles returned no manifest");
         string dstDir = Path.Combine(streamingAssets, "AssetBundles");

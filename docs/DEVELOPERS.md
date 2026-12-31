@@ -4,10 +4,12 @@ The game was a Unity 5.6 game compiled to machine code. This repository rebuilds
 
 ## What you need
 
-- A Mac with Apple silicon. About 25 GB of free disk space besides Unity.
+- A Mac with Apple silicon, or a Windows 10/11 PC (experimental). The Mac can build both games. About 25 GB of free disk space besides Unity.
 - Your own backup of the game CUSA09558 (version 01.00) and of its update 01.01, decrypted. Folders or `.pkg` files both work. Other releases of the game are not tested.
-- Unity 6000.6.10f1 with Mac build support (IL2CPP is not needed) and a licence activated in Unity Hub.
-- Python 3.11 or newer with Pillow and, for `.pkg` files, `cryptography`; the .NET SDK 11, Go 1.27, Node.js 20 or newer for the tests, CMake, and the Xcode command line tools.
+- Unity 6000.6.10f1 with the build support of the system you build for, Mac or Windows (Mono; IL2CPP is not needed), and a licence activated in Unity Hub.
+- Python 3.11 or newer with Pillow and, for `.pkg` files, `cryptography`; the .NET SDK 11, Go 1.27, Node.js 20 or newer for the tests.
+- On a Mac also CMake and the Xcode command line tools, and for the Windows game mingw-w64 (`brew install mingw-w64`) or `zig`.
+- On Windows also the mingw-w64 `gcc` on the `PATH`, for example from [WinLibs](https://winlibs.com). Put both repositories in a folder with a short path such as `C:\kip`.
 - Optional: the Android app Knowledge is Power 1.5 (the APK). The phone page takes its art, fonts, sounds and texts from it. Without it the page works with a plain look and in English.
 
 AssetRipper, Il2CppDumper, vgmstream, libogg, libvorbis and MediaPipe's face landmarks (for the selfie masks) are downloaded by the scripts in fixed versions and checked against the checksums in `pipeline/versions.json`.
@@ -26,13 +28,27 @@ python3 -m pipeline.build_project --audio          # the Unity project
 python3 -m pipeline.run_native --build-only --audio
 ```
 
-The game is then in `work/builds/mac`. Start `KnowledgeIsPower.app` and scan the QR code with phones on the same Wi-Fi. Everything the scripts write goes to `work/`, which git ignores.
+On Windows write `python` instead of `python3`, and set the variables like this in PowerShell. `PYTHONUTF8` is needed, because the files hold Greek and Czech text:
+
+```powershell
+$env:PYTHONUTF8 = 1
+$env:KIP_BASE_DUMP = "D:\CUSA09558"
+$env:KIP_PATCH_DUMP = "D:\CUSA09558-patch"
+```
+
+Each computer builds its own game. A Mac also builds the Windows one:
+
+```sh
+python3 -m pipeline.run_native --target win --build-only --audio
+```
+
+The game is then in `work/builds/mac` or `work/builds/win`. Start `KnowledgeIsPower.app` or `KnowledgeIsPower.exe` and scan the QR code with phones on the same Wi-Fi. Everything the scripts write goes to `work/`, which git ignores.
 
 | Variable | Default |
 |---|---|
 | `KIP_BASE_DUMP`, `KIP_PATCH_DUMP` | `~/Downloads/CUSA09558`, `~/Downloads/CUSA09558-patch` |
 | `KIP_CODE_DIR` | `../knowledge-is-power-desktop-code` |
-| `KIP_UNITY_EDITOR` | `/Applications/Unity/Hub/Editor/6000.6.10f1/Unity.app` |
+| `KIP_UNITY_EDITOR` | `/Applications/Unity/Hub/Editor/6000.6.10f1/Unity.app`, on Windows `C:\Program Files\Unity\Hub\Editor\6000.6.10f1` |
 | `KIP_WORK_DIR` | `work` |
 | `KIP_ASSETRIPPER` | downloaded |
 

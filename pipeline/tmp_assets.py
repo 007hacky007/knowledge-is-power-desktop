@@ -25,6 +25,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from pipeline import config
+
 GUID_LINE = re.compile(r"^guid: ([0-9a-f]{32})\s*$", re.M)
 TEXT_EXT = (".unity", ".prefab", ".asset")
 OLD_MARK = "m_isAlignmentEnumConverted"  # written by the 1.0.55 text components only
@@ -176,7 +178,7 @@ def run(assets: Path, export_assets: Path, package: Path) -> dict:
                 continue
             if OLD_MARK.encode() not in data and not any(g.encode() in data for g in guids):
                 continue
-            text = data.decode("utf-8")
+            text = data.decode("utf-8").replace("\r\n", "\n")  # Windows line ends
             new = convert(text, guids, types, units, stats)
             if new != text:
                 p.write_bytes(new.encode("utf-8"))
@@ -196,12 +198,11 @@ def needs_upgrade(assets: Path, package: Path) -> bool:
 
 
 def package_dir(unity_app: Path) -> Path:
-    return Path(unity_app) / "Contents" / "Resources" / "PackageManager" / "BuiltInPackages" / "com.unity.ugui"
+    return config.unity_resources(unity_app) / "PackageManager" / "BuiltInPackages" / "com.unity.ugui"
 
 
 def main(argv=None) -> int:
     import argparse
-    from pipeline import config
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--project", type=Path)
     a = ap.parse_args(argv)
